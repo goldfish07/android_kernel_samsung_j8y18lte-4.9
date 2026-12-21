@@ -65,7 +65,14 @@ static int fp_power(struct et516 *fp, bool on)
 		gpiod_set_value_cansleep(fp->reset, 1);
 		ret = pinctrl_select_state(fp->pins, fp->on);
 		if (!ret) {
-			usleep_range(10000, 10100);
+			usleep_range(10000, 10050);
+			/* Check the control lines only during sensor discovery. */
+			if (fp->sensor_type == -1)
+				dev_info_ratelimited(fp->misc.parent,
+					"startup: power=%d reset=%d drdy=%d\n",
+					gpiod_get_value_cansleep(fp->power),
+					gpiod_get_value_cansleep(fp->reset),
+					gpiod_get_value_cansleep(fp->drdy));
 			return 0;
 		}
 	} else {
@@ -161,6 +168,8 @@ static int fp_command(struct et516 *fp, struct egis_ioc32 *msg)
 		if ((s32)msg->len < -2 || (s32)msg->len > 6)
 			return -EINVAL;
 		fp->sensor_type = (s32)msg->len;
+		dev_info_ratelimited(fp->misc.parent, "HAL sensor type %d\n",
+				     fp->sensor_type);
 		return 0;
 	case INT_TRIGGER_INIT:
 		return fp_arm(fp, msg->pad[0]);
@@ -195,6 +204,9 @@ static long fp_ioctl32(struct file *file, unsigned int cmd, unsigned long arg)
 	if (copy_from_user(&msg, compat_ptr(arg), sizeof(msg)))
 		return -EFAULT;
 	mutex_lock(&fp->lock);
+	if (fp->sensor_type == -1)
+		dev_info_ratelimited(fp->misc.parent, "startup: op=%#x active=%d\n",
+				     msg.opcode, fp->active);
 	ret = fp_command(fp, &msg);
 	mutex_unlock(&fp->lock);
 	if (ret)
