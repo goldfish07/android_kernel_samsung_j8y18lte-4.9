@@ -8,3 +8,9 @@ config SYSFS_ADM
 	help
 	  This supports sysfs adm drivers.
 
+config FINGERPRINT_ET516_SECURE
+	bool "Egis ET516 secure fingerprint controls for Galaxy J8"
+	depends on OF_GPIO && COMPAT && !SYSFS_ADM && !EGIS_FINGERPRINT
+	help
+	  Expose the power, reset and data-ready interface for Samsung's
+	  32-bit fingerprint service. The secure world owns the SPI bus.

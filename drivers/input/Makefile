@@ -52,7 +52,7 @@ obj-$(CONFIG_SMI130)   += sensors/smi130/
 obj-$(CONFIG_SILEAD_FP_PLATFORM) += fingerprint/silead/
 obj-$(CONFIG_CDFINGER_FP) += fingerprint/cdfinger/
 obj-$(CONFIG_FOCALTECH_FINGERPRINT) += fingerprint/focaltech/
-obj-$(CONFIG_SYSFS_ADM) += fingerprint/
+obj-y += fingerprint/
 # HS70 code for HS70-26/HS70-131/HS70-161 by zhuqiang at 2019/10/11 end
 # HS70 code for HS70-858 by chenlei at 2019/11/11 start
 obj-$(CONFIG_EGIS_FINGERPRINT) += fingerprint/egis/
