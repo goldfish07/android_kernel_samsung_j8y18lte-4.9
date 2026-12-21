@@ -15,7 +15,7 @@
 #include "sdm450-sec-j8y18lte_common.dtsi"
 #include "sdm450-sec-j8y18lte_swa_ins-pinctrl-r03.dtsi"
 #include "sdm450-sec-j8y18-display-r00.dtsi"
-#include "sdm450-sec-j8y18lte-sensor-r02.dtsi"
+#include "sdm450-sec-j8y18lte-sensor-r03.dtsi"
 #include "sdm450-sec-j8y18lte-fingerprint-sensor-r00.dtsi"
 #include "sdm450-sm5708-r00.dtsi"
 #include "sdm450-camera-sensor-j8y18lte-r02.dtsi"
