@@ -30,6 +30,22 @@ static struct device *sensor_dev;
 static struct input_dev *meta_input_dev;
 
 static atomic_t sensor_count;
+static struct class *event_class;
+static struct device *symlink_dev;
+
+/* Samsung's sensors HAL resolves input devices via sensor_event/symlink. */
+int sensors_create_symlink(struct kobject *target, const char *name)
+{
+	if (IS_ERR_OR_NULL(symlink_dev))
+		return -ENODEV;
+	return sysfs_create_link(&symlink_dev->kobj, target, name);
+}
+
+void sensors_remove_symlink(struct kobject *target, const char *name)
+{
+	if (!IS_ERR_OR_NULL(symlink_dev))
+		sysfs_remove_link(&symlink_dev->kobj, name);
+}
 
 static ssize_t set_flush(struct device *dev, struct device_attribute *attr,
 	const char *buf, size_t size)
@@ -117,17 +133,23 @@ int sensors_input_init(void)
 		return ret;
 	}
 
+	ret = sensors_create_symlink(&meta_input_dev->dev.kobj,
+				     meta_input_dev->name);
+	if (ret)
+		input_unregister_device(meta_input_dev);
 	return ret;
 }
 
 void sensors_input_clean(void)
 {
+	sensors_remove_symlink(&meta_input_dev->dev.kobj, meta_input_dev->name);
 	input_unregister_device(meta_input_dev);
-	input_free_device(meta_input_dev);
 }
 
 static int __init sensors_class_init(void)
 {
+	int ret;
+
 	pr_info("[SENSORS CORE] sensors_class_init\n");
 
 	sensors_class = class_create(THIS_MODULE, "sensors");
@@ -154,9 +176,31 @@ static int __init sensors_class_init(void)
 	atomic_set(&sensor_count, 0);
 	sensors_class->dev_uevent = NULL;
 
-	sensors_input_init();
+	event_class = class_create(THIS_MODULE, "sensor_event");
+	if (IS_ERR(event_class)) {
+		ret = PTR_ERR(event_class);
+		goto fail_sensor;
+	}
 
-	return 0;
+	symlink_dev = device_create(event_class, NULL, 0, NULL, "symlink");
+	if (IS_ERR(symlink_dev)) {
+		ret = PTR_ERR(symlink_dev);
+		goto fail_class;
+	}
+
+	ret = sensors_input_init();
+	if (!ret)
+		return 0;
+
+	device_unregister(symlink_dev);
+	symlink_dev = NULL;
+fail_class:
+	class_destroy(event_class);
+fail_sensor:
+	device_unregister(sensor_dev);
+	class_destroy(sensors_class);
+	sensors_class = NULL;
+	return ret;
 }
 
 static void __exit sensors_class_exit(void)
@@ -164,6 +208,9 @@ static void __exit sensors_class_exit(void)
 	if (meta_input_dev)
 		sensors_input_clean();
 
+	device_unregister(symlink_dev);
+	class_destroy(event_class);
+	device_unregister(sensor_dev);
 	if (sensors_class) {
 		class_destroy(sensors_class);
 		sensors_class = NULL;

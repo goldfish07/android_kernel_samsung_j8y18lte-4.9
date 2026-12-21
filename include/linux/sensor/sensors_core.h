@@ -20,6 +20,16 @@
 #define _SENSORS_CORE_H_
 
 #define TAG ""
+#define SENSOR_ERR(fmt, ...) pr_err("[SENSOR]%s %s: " fmt, TAG, __func__, ##__VA_ARGS__)
+#define SENSOR_INFO(fmt, ...) pr_info("[SENSOR]%s %s: " fmt, TAG, __func__, ##__VA_ARGS__)
+#define SENSOR_WARN(fmt, ...) pr_warn("[SENSOR]%s %s: " fmt, TAG, __func__, ##__VA_ARGS__)
+
+#define TIME_LO_MASK 0x00000000FFFFFFFFULL
+#define TIME_HI_MASK 0xFFFFFFFF00000000ULL
+#define TIME_HI_SHIFT 32
+
+int sensors_create_symlink(struct kobject *target, const char *name);
+void sensors_remove_symlink(struct kobject *target, const char *name);
 
 int sensors_register(struct device **, void *,
 	struct device_attribute *[], char *);
