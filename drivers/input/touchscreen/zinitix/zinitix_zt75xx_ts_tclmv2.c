@@ -20,6 +20,7 @@
 
 #include <linux/module.h>
 #include <linux/input.h>
+#include <linux/fb.h>
 #include <linux/i2c.h>
 #include <linux/miscdevice.h>
 #include <linux/interrupt.h>
@@ -689,6 +690,10 @@ struct bt532_ts_info {
 
 	struct delayed_work work_read_info;
 	bool info_work_done;
+#ifdef CONFIG_SEC_J8Y18LTE_PROJECT
+	struct notifier_block display_nb;
+	bool display_stopped;
+#endif
 
 	struct delayed_work ghost_check;
 	u8 tsp_dump_lock;
@@ -3396,6 +3401,47 @@ static void bt532_ts_close(struct input_dev *dev)
 	up(&info->work_lock);
 	return;
 }
+
+#ifdef CONFIG_SEC_J8Y18LTE_PROJECT
+/* Android keeps evdev open across display sleep. Stop the ESD watchdog
+ * and put the controller to sleep before the panel drops its rails.
+ */
+static int bt532_display_event(struct notifier_block *nb,
+			       unsigned long action, void *data)
+{
+	struct bt532_ts_info *info = container_of(nb, struct bt532_ts_info,
+						  display_nb);
+	struct input_dev *input = info->input_dev;
+	struct fb_event *event = data;
+	int blank;
+
+	if (!event || !event->info || event->info->node || !event->data)
+		return NOTIFY_DONE;
+	if (action != FB_EARLY_EVENT_BLANK && action != FB_EVENT_BLANK &&
+	    action != FB_R_EARLY_EVENT_BLANK)
+		return NOTIFY_DONE;
+
+	blank = *(int *)event->data;
+	mutex_lock(&input->mutex);
+	if (!input->users || input->disabled || !info->info_work_done)
+		goto out;
+
+	if (action == FB_EARLY_EVENT_BLANK && blank != FB_BLANK_UNBLANK &&
+	    !info->display_stopped) {
+		bt532_ts_close(input);
+		info->display_stopped = info->sleep_mode ||
+					info->work_state == EALRY_SUSPEND;
+	} else if (info->display_stopped &&
+		   ((action == FB_EVENT_BLANK && blank == FB_BLANK_UNBLANK) ||
+		    (action == FB_R_EARLY_EVENT_BLANK && blank != FB_BLANK_UNBLANK))) {
+		bt532_ts_open(input);
+		info->display_stopped = false;
+	}
+out:
+	mutex_unlock(&input->mutex);
+	return NOTIFY_DONE;
+}
+#endif
 #endif	/* CONFIG_INPUT_ENABLED */
 
 #if defined(SEC_FACTORY_TEST) || defined(USE_MISC_DEVICE)
@@ -9528,6 +9574,12 @@ static int bt532_ts_probe(struct i2c_client *client,
 
 	schedule_delayed_work(&info->work_read_info, msecs_to_jiffies(5000));
 
+#ifdef CONFIG_SEC_J8Y18LTE_PROJECT
+	info->display_nb.notifier_call = bt532_display_event;
+	if (fb_register_client(&info->display_nb))
+		dev_warn(&client->dev, "failed to register display notifier\n");
+#endif
+
 #if defined(CONFIG_TOUCHSCREEN_DUMP_MODE)
 	dump_callbacks.inform_dump = dump_tsp_log;
 	INIT_DELAYED_WORK(&info->ghost_check, bt532_check_rawdata);
@@ -9586,6 +9638,9 @@ static int bt532_ts_remove(struct i2c_client *client)
 	struct bt532_ts_info *info = i2c_get_clientdata(client);
 	struct bt532_ts_platform_data *pdata = info->pdata;
 
+#ifdef CONFIG_SEC_J8Y18LTE_PROJECT
+	fb_unregister_client(&info->display_nb);
+#endif
 	disable_irq(info->irq);
 	down(&info->work_lock);
 
@@ -9638,6 +9693,9 @@ void bt532_ts_shutdown(struct i2c_client *client)
 	struct bt532_ts_info *info = i2c_get_clientdata(client);
 
 	input_info(true, &client->dev, "%s++\n",__func__);
+#ifdef CONFIG_SEC_J8Y18LTE_PROJECT
+	fb_unregister_client(&info->display_nb);
+#endif
 	disable_irq(info->irq);
 	down(&info->work_lock);
 #if ESD_TIMER_INTERVAL
