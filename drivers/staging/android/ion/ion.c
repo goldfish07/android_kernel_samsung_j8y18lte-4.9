@@ -585,6 +585,16 @@ static struct ion_handle *__ion_alloc(
 	if (!len)
 		return ERR_PTR(-EINVAL);
 
+	/*
+	 * J8 gralloc requests a dedicated heap for ordinary camera preview
+	 * buffers. The J8 uses the system heap and an IOMMU instead. Leave
+	 * secure, special-purpose and multi-heap requests untouched.
+	 */
+	if (IS_ENABLED(CONFIG_SEC_J8Y18LTE_PROJECT) &&
+	    heap_id_mask == BIT(ION_CAMERA_HEAP_ID) &&
+	    !(flags & ~(ION_FLAG_CACHED | ION_FLAG_CACHED_NEEDS_SYNC)))
+		heap_id_mask = BIT(ION_SYSTEM_HEAP_ID);
+
 	if (heap_id_mask == 0xFFFFFFFF) {
 		heap_id_mask = get_ion_system_heap_id();
 		if (IS_ERR(ERR_PTR(heap_id_mask)))
