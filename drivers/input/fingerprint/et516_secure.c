@@ -285,10 +285,10 @@ static int et516_probe(struct platform_device *pdev)
 	fp->pins = devm_pinctrl_get(dev);
 	if (IS_ERR(fp->pins))
 		return PTR_ERR(fp->pins);
-	fp->off = pinctrl_lookup_state(fp->pins, "default");
+	fp->off = pinctrl_lookup_state(fp->pins, "sleep");
 	if (IS_ERR(fp->off))
 		return PTR_ERR(fp->off);
-	fp->on = pinctrl_lookup_state(fp->pins, "active");
+	fp->on = pinctrl_lookup_state(fp->pins, "idle");
 	if (IS_ERR(fp->on))
 		return PTR_ERR(fp->on);
 	fp->power = devm_gpiod_get(dev, "power", GPIOD_OUT_LOW);

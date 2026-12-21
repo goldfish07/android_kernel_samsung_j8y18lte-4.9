@@ -130,8 +130,10 @@
 		reset-gpios = <&tlmm 96 0>;
 		irq-gpios = <&tlmm 25 0>;
 		power-gpios = <&tlmm 88 0>;
-		pinctrl-names = "default", "active";
+		pinctrl-names = "default", "sleep", "idle";
 		pinctrl-0 = <&etspi_drdypin_suspend &etspi_ldopin &etspi_sleeppin>;
-		pinctrl-1 = <&etspi_drdypin_active &etspi_ldopin &etspi_sleeppin>;
+		/* Keep power and reset under GPIO control after probe. */
+		pinctrl-1 = <&etspi_drdypin_suspend>;
+		pinctrl-2 = <&etspi_drdypin_active>;
 	};
 };
