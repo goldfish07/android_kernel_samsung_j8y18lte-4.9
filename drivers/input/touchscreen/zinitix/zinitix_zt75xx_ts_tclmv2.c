@@ -1748,6 +1748,22 @@ static void esd_timer_init(struct bt532_ts_info *info)
 	spin_unlock_irqrestore(&info->lock, flags);
 }
 
+#ifdef CONFIG_SEC_J8Y18LTE_PROJECT
+static bool bt532_idle_healthy(struct bt532_ts_info *info)
+{
+	u16 checksum = 0;
+
+	/* This panel can stay silent past the ESD timeout when idle. */
+	if (info->touch_mode != TOUCH_POINT_MODE || info->finger_cnt1 ||
+	    !gpio_get_value(info->pdata->gpio_int))
+		return false;
+
+	return read_data(info->client, BT532_CHECKSUM_RESULT,
+			 (u8 *)&checksum, sizeof(checksum)) == sizeof(checksum) &&
+		checksum == 0x55aa;
+}
+#endif
+
 static void ts_tmr_work(struct work_struct *work)
 {
 	struct bt532_ts_info *info =
@@ -1784,6 +1800,12 @@ static void ts_tmr_work(struct work_struct *work)
 	info->work_state = ESD_TIMER;
 
 	disable_irq(info->irq);
+#ifdef CONFIG_SEC_J8Y18LTE_PROJECT
+	if (bt532_idle_healthy(info)) {
+		esd_timer_start(CHECK_ESD_TIMER, info);
+		goto out;
+	}
+#endif
 	bt532_power_control(info, POWER_OFF);
 	bt532_power_control(info, POWER_ON_SEQUENCE);
 
@@ -1791,6 +1813,9 @@ static void ts_tmr_work(struct work_struct *work)
 	if (mini_init_touch(info) == false)
 		goto fail_time_out_init;
 
+#ifdef CONFIG_SEC_J8Y18LTE_PROJECT
+out:
+#endif
 	info->work_state = NOTHING;
 	enable_irq(info->irq);
 	up(&info->work_lock);
