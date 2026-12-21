@@ -17,6 +17,11 @@
 #include "sdm450-sec-j8y18lte-input-common.dtsi"
 #include "sdm450-sec-j8y18lte-battery-common.dtsi"
 
+&qcom_seecom {
+	/* J8 APPSBL loads cmnlib only. QSEECOM must load cmnlib64. */
+	/delete-property/ qcom,commonlib64-loaded-by-uefi;
+};
+
 &soc {
 	/* Thermistor table */
 	sec_thermistor@0 {
