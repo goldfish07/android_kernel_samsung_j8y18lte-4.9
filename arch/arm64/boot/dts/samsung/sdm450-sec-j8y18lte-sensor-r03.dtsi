@@ -159,8 +159,8 @@
 			stk,alsctrl-reg = <0x2A>;
 			stk,ledctrl-reg = <0xBF>;
 			stk,wait-reg = <0x03>;
-			stk,ps-thd-h = <17>;
-			stk,ps-thd-l = <10>;
+			stk,ps-thd-h = <64>;
+			stk,ps-thd-l = <44>;
 			stk,ps-cancel-thd-h = <13>;
 			stk,ps-cancel-thd-l = <10>;
 			stk,ps-cal-skip-adc = <6>;
