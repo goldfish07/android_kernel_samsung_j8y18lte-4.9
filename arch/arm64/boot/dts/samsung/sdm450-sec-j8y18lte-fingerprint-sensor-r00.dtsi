@@ -96,13 +96,8 @@
 		};
 	};
 
+	/* TrustZone owns QUP4. Linux must never map or resume this controller. */
 	spi_4: spi@78b8000 { /* BLSP1 QUP4 */
-		/*
-		 * TrustZone owns this controller on J8. The stock kernel bypasses
-		 * normal QUP register access for secure fingerprint SPI. Keep it
-		 * disabled until that path and the ET5xx driver are ported: the
-		 * generic 4.9 runtime resume faults reading QUP_HARDWARE_VER.
-		 */
 		status = "disabled";
 		compatible = "qcom,spi-qup-v2";
 		#address-cells = <1>;
@@ -128,22 +123,15 @@
 
 		clocks = <&clock_gcc clk_gcc_blsp1_ahb_clk>,
 			 <&clock_gcc clk_gcc_blsp1_qup4_spi_apps_clk>;
+	};
 
-		etspi-spi@0 {
-			compatible = "etspi,et5xx";
-			reg = <0>;
-			spi-max-frequency = <16000000>;
-			etspi-sleepPin = <&tlmm 96 0x00>;
-			etspi-drdyPin = <&tlmm 25 0x01>;
-			etspi-ldoPin = <&tlmm 88 0x00>;
-			etspi-min_cpufreq_limit = <2016000>;
-			etspi-orient = <0>;
-			etspi-chipid = "ET516";
-
-			pinctrl-names = "default", "sleep", "idle";
-			pinctrl-0 = <&etspi_drdypin_suspend &etspi_ldopin &etspi_sleeppin>;
-			pinctrl-1 = <&etspi_drdypin_suspend>;
-			pinctrl-2 = <&etspi_drdypin_active>;
-		};
+	fingerprint {
+		compatible = "egistec,et516-secure";
+		reset-gpios = <&tlmm 96 0>;
+		irq-gpios = <&tlmm 25 0>;
+		power-gpios = <&tlmm 88 0>;
+		pinctrl-names = "default", "active";
+		pinctrl-0 = <&etspi_drdypin_suspend &etspi_ldopin &etspi_sleeppin>;
+		pinctrl-1 = <&etspi_drdypin_active &etspi_ldopin &etspi_sleeppin>;
 	};
 };
